@@ -668,11 +668,18 @@ const REFRESH_INTERVAL = 6 * 60 * 60 * 1000; // 6 часов
 const FILL_GREEN  = 50;
 const FILL_YELLOW = 30;
 
-// Сводка в шапке («Концертов», «Продано», «Ср. заполнение») считает только текущую
-// часть тура — концерты с этой даты и позже. Осенние концерты 2026 остаются в списке
-// «Прошедшие» со своими итогами, но в сводку не входят (решение заказчицы, 29.12.2026).
-const CURRENT_LEG_FROM  = new Date('2027-01-01T00:00:00+03:00');
-const CURRENT_LEG_LABEL = 'весна 2027';
+// Части тура — от новой к старой. Первая строка — текущая часть:
+//  • сводка в шапке («Концертов», «Продано», «Ср. заполнение») считает только её концерты,
+//    включая уже состоявшиеся (решение заказчицы, 29.12.2026);
+//  • прошедшие концерты раскладываются по разделам «Прошедшие · <часть тура> · N»,
+//    свежая часть сверху.
+// Начинается новая часть тура — добавить строку В НАЧАЛО списка.
+const TOUR_LEGS = [
+  { from: new Date('2027-01-01T00:00:00+03:00'), label: 'весна 2027' },
+  { from: new Date('2026-01-01T00:00:00+03:00'), label: 'осень 2026' },
+];
+const CURRENT_LEG_FROM  = TOUR_LEGS[0].from;
+const CURRENT_LEG_LABEL = TOUR_LEGS[0].label;
 
 let state = {
   proxyUrl: 'https://long-mud-44eb.smirnovaofc.workers.dev',
@@ -883,14 +890,18 @@ function renderDashboard() {
   const upcoming = sorted.filter(e => getEventDate(e) >= now);
   const past     = sorted.filter(e => getEventDate(e) <  now);
 
-  // Summary — только текущая часть тура (см. CURRENT_LEG_FROM), включая её уже
-  // состоявшиеся концерты. Осень 2026 в сводку не входит.
-  const leg     = sorted.filter(e => getEventDate(e) >= CURRENT_LEG_FROM);
-  const allSold = leg.reduce((s, e) => s + getSold(e), 0);
-  const allCap  = leg.reduce((s, e) => s + getCap(e), 0);
+  // Summary (решения заказчицы, 29.12.2026):
+  //  • пока есть предстоящие концерты — только текущая часть тура (TOUR_LEGS[0]),
+  //    включая её уже состоявшиеся концерты; прошлые части в сводку не входят;
+  //  • когда прошли ВСЕ концерты — итог по всему туру, все части вместе (с осенью 2026).
+  const leg        = sorted.filter(e => getEventDate(e) >= CURRENT_LEG_FROM);
+  const tourIsOver = upcoming.length === 0;
+  const counted    = tourIsOver ? sorted : leg;
+  const allSold = counted.reduce((s, e) => s + getSold(e), 0);
+  const allCap  = counted.reduce((s, e) => s + getCap(e), 0);
   const avgFill = allCap ? Math.round(allSold / allCap * 100) : 0;
 
-  document.getElementById('sumShows').textContent = leg.length;
+  document.getElementById('sumShows').textContent = counted.length;
   document.getElementById('sumSold').textContent  = allSold.toLocaleString('ru');
   document.getElementById('sumFill').textContent  = avgFill + '%';
   document.getElementById('summaryRow').style.display = '';
@@ -899,22 +910,31 @@ function renderDashboard() {
   const list = document.getElementById('concertList');
   list.innerHTML = '';
 
-  if (upcoming.length) {
-    document.getElementById('upcomingLabel').textContent = `Предстоящие · ${upcoming.length}`;
-    upcoming.forEach(e => list.appendChild(buildCard(e, false)));
-  }
+  // Предстоящие. Когда их не осталось — заголовок прячем (иначе висела бы пустая линия
+  // или старая цифра с прошлой отрисовки).
+  const upLabel = document.getElementById('upcomingLabel');
+  upLabel.textContent   = upcoming.length ? `Предстоящие · ${upcoming.length}` : '';
+  upLabel.style.display = upcoming.length ? '' : 'none';
+  upcoming.forEach(e => list.appendChild(buildCard(e, false)));
 
-  if (past.length) {
+  // Прошедшие — отдельный раздел на каждую часть тура (см. TOUR_LEGS), свежая сверху,
+  // внутри раздела — от последнего концерта к первому:
+  //   «Прошедшие · весна 2027 · 3», затем «Прошедшие · осень 2026 · 12»
+  TOUR_LEGS.forEach(l => {
+    const legPast = past.filter(e => legOf(e) === l);
+    if (!legPast.length) return;
     const pastLabel = document.createElement('div');
     pastLabel.className = 'section-label';
-    pastLabel.textContent = `Прошедшие · ${past.length}`;
+    pastLabel.textContent = `Прошедшие · ${l.label} · ${legPast.length}`;
     list.appendChild(pastLabel);
-    past.slice().reverse().forEach(e => list.appendChild(buildCard(e, true)));
-  }
+    legPast.slice().reverse().forEach(e => list.appendChild(buildCard(e, true)));
+  });
 
   updateTimerDisplay();
   document.getElementById('mainContent').style.display = '';
-  document.getElementById('tourSub').textContent = `${CURRENT_LEG_LABEL} · ${pluralConcerts(leg.length)}`;
+  document.getElementById('tourSub').textContent = tourIsOver
+    ? `весь тур · ${pluralConcerts(counted.length)}`
+    : `${CURRENT_LEG_LABEL} · ${pluralConcerts(counted.length)}`;
 }
 
 // 1 концерт, 2 концерта, 5 концертов, 21 концерт, 22 концерта
@@ -998,6 +1018,12 @@ function getEventDate(ev) {
   const show = ev._show || (ev.shows || [])[0];
   const d = show?.start_date || ev.start_date || ev.created_at;
   return d ? new Date(d) : new Date(0);
+}
+
+// К какой части тура относится концерт (TOUR_LEGS): первая, чья дата начала не позже концерта
+function legOf(ev) {
+  const d = getEventDate(ev);
+  return TOUR_LEGS.find(l => d >= l.from) || TOUR_LEGS[TOUR_LEGS.length - 1];
 }
 
 function getCityName(ev) {
