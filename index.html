@@ -20,6 +20,8 @@
     --green: #3a7d44;
     --yellow: #ff9800;
     --red: #e8001c;
+    --col: 600px;   /* ширина колонки на широких экранах */
+    --summary: #21809c; /* цифры сводки в шапке — веточки с афиши тура */
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -36,7 +38,8 @@
   .header {
     background: var(--bg);
     border-bottom: 1px solid var(--border);
-    padding: 16px 16px;
+    /* полоса шапки во всю ширину, а текст в ней — по краям колонки */
+    padding: 16px max(16px, calc(50% - var(--col) / 2 + 16px));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -97,6 +100,16 @@
     gap: 1px;
     background: var(--border);
     border-bottom: 1px solid var(--border);
+    max-width: var(--col);
+    margin: 0 auto;
+  }
+
+  /* Когда экран шире колонки, сводка становится блоком по центру — закрываем ей бока */
+  @media (min-width: 601px) {
+    .summary {
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
   }
 
   .summary-card {
@@ -109,7 +122,9 @@
     font-family: 'Inter', sans-serif;
     font-size: 22px;
     font-weight: 700;
-    color: #3a7d44;
+    /* Цифры сводки — цвет веточек с афиши весны 2027 (взят пипеткой с картинки тура).
+       От заполнения не зависят — всегда одного цвета (осознанное решение заказчицы). */
+    color: var(--summary);
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
@@ -131,29 +146,24 @@
     .summary-label { letter-spacing: 1px; }
   }
 
-  /* MAIN */
-  .main { padding: 16px; }
-
-  /* Широкие экраны (раскрытый iPhone Duo, планшет, компьютер): карточки в 2–3 колонки,
-     а не одна полоса на всю ширину с цифрами у правого края. Подписи секций — во всю строку.
-     Внешний экран Duo (~466px) и обычные телефоны остаются в одну колонку. */
-  @media (min-width: 640px) {
-    #concertList {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-    }
-    #concertList .section-label { grid-column: 1 / -1; margin-top: 6px; }
-    #concertList .concert-card {
-      margin-bottom: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    /* в ряду карточки одной высоты — шапка тянется, полоса заполнения всегда внизу */
-    #concertList .card-header { flex: 1; }
+  /* Телефоны до ~440px: при боковых отступах 20px подпись «Ср. заполнение»
+     переносилась на две строки (375–430px — все обычные iPhone). Ужимаем отступы;
+     на совсем узких (≤370px, Android 360) ещё и разрядку. */
+  @media (max-width: 440px) {
+    .summary-card  { padding: 18px 8px; }
   }
-  @media (min-width: 1000px) {
-    #concertList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 370px) {
+    .summary-label { letter-spacing: 1px; }
+  }
+
+  /* MAIN */
+  /* Одна колонка по центру на всех экранах — и на телефоне, и на раскрытом iPhone Duo,
+     планшете, компьютере (решение заказчицы 29.12.2026: колонки по 2–3 читать неудобно).
+     Ширина колонки — --col; шапка и сводка выровнены по ней же. */
+  .main {
+    padding: 16px;
+    max-width: var(--col);
+    margin: 0 auto;
   }
 
   /* CONCERT CARD */
