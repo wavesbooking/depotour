@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Boulevard Depo — Тур а-ля карт 2026</title>
+<title>Boulevard Depo — Тур а-ля карт</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -134,6 +134,28 @@
   /* MAIN */
   .main { padding: 16px; }
 
+  /* Широкие экраны (раскрытый iPhone Duo, планшет, компьютер): карточки в 2–3 колонки,
+     а не одна полоса на всю ширину с цифрами у правого края. Подписи секций — во всю строку.
+     Внешний экран Duo (~466px) и обычные телефоны остаются в одну колонку. */
+  @media (min-width: 640px) {
+    #concertList {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    #concertList .section-label { grid-column: 1 / -1; margin-top: 6px; }
+    #concertList .concert-card {
+      margin-bottom: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    /* в ряду карточки одной высоты — шапка тянется, полоса заполнения всегда внизу */
+    #concertList .card-header { flex: 1; }
+  }
+  @media (min-width: 1000px) {
+    #concertList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
   /* CONCERT CARD */
   .concert-card {
     background: var(--surface);
@@ -161,6 +183,7 @@
     padding: 12px 14px;
     text-align: center;
     min-width: 58px;
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -188,6 +211,9 @@
 
   .card-info {
     flex: 1;
+    /* min-width: 0 — иначе длинное название площадки (nowrap) распирает блок,
+       и бейдж «дней до концерта» справа обрезается краем карточки (было на 320px) */
+    min-width: 0;
     padding: 12px 14px;
   }
 
@@ -212,6 +238,7 @@
   }
 
   .card-right {
+    flex-shrink: 0;
     padding: 12px 14px;
     text-align: right;
     display: flex;
@@ -239,6 +266,7 @@
     color: #777;
     letter-spacing: 0.5px;
     margin-top: 2px;
+    white-space: nowrap;
   }
 
   .days-soon { color: #999; border: 1px solid var(--border); }
@@ -248,6 +276,14 @@
     color: #3a7d44;
     border: 1px solid rgba(58,125,68,0.45);
     background: rgba(58,125,68,0.08);
+  }
+
+  /* Узкие телефоны (iPhone SE и т.п.): ужимаем отступы в карточке, чтобы город,
+     площадка и бейдж «дней до концерта» помещались в одну строку без обрезки. */
+  @media (max-width: 360px) {
+    .card-date-block { min-width: 50px; padding: 12px 10px; }
+    .card-info       { padding: 12px 10px; }
+    .card-right      { padding: 12px 10px; }
   }
 
   /* FILL BAR */
@@ -523,7 +559,7 @@
   <div class="header-left">
     <div>
       <div class="tour-name" id="tourTitle">Boulevard Depo</div>
-      <div class="tour-sub" id="tourSub">тур а-ля карт · 2026</div>
+      <div class="tour-sub" id="tourSub">весна 2027</div>
     </div>
   </div>
   <div class="update-badge">
@@ -622,11 +658,34 @@ const REFRESH_INTERVAL = 6 * 60 * 60 * 1000; // 6 часов
 const FILL_GREEN  = 50;
 const FILL_YELLOW = 30;
 
+// Сводка в шапке («Концертов», «Продано», «Ср. заполнение») считает только текущую
+// часть тура — концерты с этой даты и позже. Осенние концерты 2026 остаются в списке
+// «Прошедшие» со своими итогами, но в сводку не входят (решение заказчицы, 29.12.2026).
+const CURRENT_LEG_FROM  = new Date('2027-01-01T00:00:00+03:00');
+const CURRENT_LEG_LABEL = 'весна 2027';
+
 let state = {
   proxyUrl: 'https://long-mud-44eb.smirnovaofc.workers.dev',
   tourTitle: 'Boulevard Depo — Тур а-ля карт',
-  eventIds: ['225254','225255','225257','225258','225260','225261','225262','225264','225265','225267','225268','225269'],
+  eventIds: [
+    // Осень 2026 — прошедшие
+    '225254','225255','225257','225258','225260','225261','225262','225264','225265','225267','225268','225269',
+    // Весна 2027 — продолжение тура
+    '285074','285075','285076','285078','285084','285085','285087','285088','285089','285090',
+  ],
   capacities: {
+    // Весна 2027 (вместимость площадок от заказчицы, 29.12.2026)
+    '285074': { cap: 600,   soldOverride: null },  // Владивосток, Amix — 30.04
+    '285075': { cap: 600,   soldOverride: null },  // Владивосток, Amix — 01.05
+    '285076': { cap: 650,   soldOverride: null },  // Хабаровск, Loona
+    '285078': { cap: 900,   soldOverride: null },  // Ижевск, Нобель концерт-бар
+    '285084': { cap: 1200,  soldOverride: null },  // Пермь, Свобода
+    '285085': { cap: 1500,  soldOverride: null },  // Челябинск, Конгресс-Холл
+    '285087': { cap: 900,   soldOverride: null },  // Новосибирск, Подземка
+    '285088': { cap: 1000,  soldOverride: null },  // Иркутск, Концерт Холл
+    '285089': { cap: 1000,  soldOverride: null },  // Красноярск, Circus
+    '285090': { cap: 1000,  soldOverride: null },  // Калининград, Вагонка
+    // Осень 2026
     '225254': { cap: 1000,  soldOverride: null },
     '225255': { cap: 1700,  soldOverride: null },
     '225257': { cap: 1500,  soldOverride: null },
@@ -814,13 +873,14 @@ function renderDashboard() {
   const upcoming = sorted.filter(e => getEventDate(e) >= now);
   const past     = sorted.filter(e => getEventDate(e) <  now);
 
-  // Summary
-  const allSold = sorted.reduce((s, e) => s + getSold(e), 0);
-  const allCap  = sorted.reduce((s, e) => s + getCap(e), 0);
+  // Summary — только текущая часть тура (см. CURRENT_LEG_FROM), включая её уже
+  // состоявшиеся концерты. Осень 2026 в сводку не входит.
+  const leg     = sorted.filter(e => getEventDate(e) >= CURRENT_LEG_FROM);
+  const allSold = leg.reduce((s, e) => s + getSold(e), 0);
+  const allCap  = leg.reduce((s, e) => s + getCap(e), 0);
   const avgFill = allCap ? Math.round(allSold / allCap * 100) : 0;
 
-  // Все три цифры сводки считаем по всему туру, включая прошедшие концерты
-  document.getElementById('sumShows').textContent = sorted.length;
+  document.getElementById('sumShows').textContent = leg.length;
   document.getElementById('sumSold').textContent  = allSold.toLocaleString('ru');
   document.getElementById('sumFill').textContent  = avgFill + '%';
   document.getElementById('summaryRow').style.display = '';
@@ -844,7 +904,16 @@ function renderDashboard() {
 
   updateTimerDisplay();
   document.getElementById('mainContent').style.display = '';
-  document.getElementById('tourSub').textContent = `${sorted.length} концертов`;
+  document.getElementById('tourSub').textContent = `${CURRENT_LEG_LABEL} · ${pluralConcerts(leg.length)}`;
+}
+
+// 1 концерт, 2 концерта, 5 концертов, 21 концерт, 22 концерта
+function pluralConcerts(n) {
+  const m10 = n % 10, m100 = n % 100;
+  let w = 'концертов';
+  if (m10 === 1 && m100 !== 11) w = 'концерт';
+  else if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) w = 'концерта';
+  return `${n} ${w}`;
 }
 
 function buildCard(ev, isPast) {
